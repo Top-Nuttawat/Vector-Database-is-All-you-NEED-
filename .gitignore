@@ -11,3 +11,6 @@ wheels/
 
 # Secrets
 .env
+
+# Chroma database created by 04_chroma_openai.py
+/chroma/

@@ -8,6 +8,7 @@ authors = [
 ]
 requires-python = ">=3.12"
 dependencies = [
+    "chromadb>=1.5.9",
     "numpy>=2.5.5",
     "openai>=3.74.1",
     "python-dotenv>=1.2.4",

@@ -1,16 +1,16 @@
-# Vector Database ด้วย SQLite
+# Vector Database ด้วย SQLite และ Chroma
 
-โปรเจกต์ฝึกทำ Vector Database ด้วย Python และ SQLite โดยใช้ส่วนขยาย [sqlite-vec](https://github.com/asg017/sqlite-vec) เริ่มจากค้นหาเวกเตอร์ 3 มิติที่พิมพ์ค่าเอง แล้วต่อด้วยการแปลงข้อความเป็น embedding เพื่อค้นหาตามความหมาย (semantic search)
+โปรเจกต์ฝึกทำ Vector Database ด้วย Python แบ่งเป็น 4 ตัวอย่างตามลำดับ เริ่มจากทำเองทีละขั้นด้วย SQLite และส่วนขยาย [sqlite-vec](https://github.com/asg017/sqlite-vec) แล้วต่อด้วย [Chroma](https://www.trychroma.com/) ซึ่งเป็น Vector Database ที่สร้าง embedding และเก็บข้อความให้ในตัว
 
 ## หลักการทำงาน
 
 ```
-ข้อความ ──> โมเดล embedding ──> เวกเตอร์ ──> เก็บใน SQLite
+ข้อความ ──> โมเดล embedding ──> เวกเตอร์ ──> เก็บในฐานข้อมูล
                                                   │
 คำค้น ────> โมเดลตัวเดียวกัน ──> เวกเตอร์ ──> เทียบระยะห่าง ──> เรียงจากใกล้ไปไกล
 ```
 
-ข้อความที่ความหมายใกล้กันจะได้เวกเตอร์ที่อยู่ใกล้กัน การค้นหาจึงเทียบจากความหมาย ไม่ใช่จากตัวอักษรที่ตรงกัน ค่า `distance` ยิ่งน้อยยิ่งใกล้ (ค่าเริ่มต้นของ sqlite-vec คือระยะแบบ Euclidean หรือ L2)
+ข้อความที่ความหมายใกล้กันจะได้เวกเตอร์ที่อยู่ใกล้กัน การค้นหาจึงเทียบจากความหมาย ไม่ใช่จากตัวอักษรที่ตรงกัน ค่า `distance` ยิ่งน้อยยิ่งใกล้
 
 ## ไฟล์ในโปรเจกต์
 
@@ -18,11 +18,13 @@
 |---|---|
 | `01_sqlite.py` | สร้างตารางเวกเตอร์ เพิ่มข้อมูล และค้นหา โดยใช้เวกเตอร์ 3 มิติ |
 | `02_embedding.py` | แปลงข้อความเป็น embedding เก็บลงฐานข้อมูล แล้วค้นหาด้วยข้อความ |
+| `03_chroma.py` | ใช้ Chroma กับโมเดลเริ่มต้น เก็บข้อมูลในหน่วยความจำ |
+| `04_chroma_openai.py` | ใช้ Chroma กับโมเดลที่เลือกเอง บันทึกลงดิสก์ วัดระยะแบบ cosine และกรองด้วย metadata |
 | `src/vectordb/` | โครงเริ่มต้นที่ uv สร้างให้ ยังไม่ได้ใช้งาน |
 
 ## ติดตั้ง
 
-ต้องมี [uv](https://docs.astral.sh/uv/) และ [Ollama](https://ollama.com/) (Ollama ใช้เฉพาะ `02_embedding.py`)
+ต้องมี [uv](https://docs.astral.sh/uv/) และ [Ollama](https://ollama.com/) (Ollama ใช้กับ `02_embedding.py` และ `04_chroma_openai.py`)
 
 1. ติดตั้งไลบรารี
 
@@ -49,7 +51,7 @@
 
 ไฟล์ `.env` มี API key จึงอยู่ใน `.gitignore` และห้าม commit
 
-## ตัวอย่างที่ 1: ค้นหาเวกเตอร์
+## ตัวอย่างที่ 1: ค้นหาเวกเตอร์ด้วย SQLite
 
 ```bash
 uv run python 01_sqlite.py
@@ -81,7 +83,7 @@ order by distance
 limit 5;
 ```
 
-## ตัวอย่างที่ 2: ค้นหาตามความหมาย
+## ตัวอย่างที่ 2: ค้นหาตามความหมายด้วย SQLite
 
 เปิด Ollama ไว้ แล้วรัน
 
@@ -107,7 +109,84 @@ uv run python 02_embedding.py
 
 คำว่า `greeting` ได้ `Good Morning` เป็นอันดับแรก ทั้งที่ไม่มีคำไหนซ้ำกันเลย
 
+## ตัวอย่างที่ 3: Chroma แบบเริ่มต้น
+
+```bash
+uv run python 03_chroma.py
+```
+
+ส่งข้อความให้ Chroma ได้โดยตรง ไม่ต้องสร้าง embedding หรือแปลงเป็น bytes เอง
+
+```python
+collection.add(documents=texts, ids=[...], metadatas=[...])
+collection.query(query_texts="feeling", n_results=3)
+```
+
+ตัวอย่างนี้ไม่ได้ระบุโมเดล Chroma จึงใช้ `all-MiniLM-L6-v2` (384 มิติ) ที่รันในเครื่อง ไม่ต้องใช้ Ollama หรือ API key แต่ครั้งแรกต้องต่ออินเทอร์เน็ตเพื่อดาวน์โหลดโมเดล
+
+ผลลัพธ์ของคำค้น `feeling`
+
+```
+[['Good Morning', 'I Love You', 'Vector Database']]
+[[1.3524372577667236, 1.3680267333984375, 1.8296594619750977]]
+```
+
+คำค้นเดียวกันนี้ในตัวอย่างที่ 2 ได้ `I Love You` เป็นอันดับแรก เพราะใช้คนละโมเดล
+
+## ตัวอย่างที่ 4: Chroma กับโมเดลที่เลือกเอง
+
+เปิด Ollama ไว้ แล้วรัน
+
+```bash
+uv run python 04_chroma_openai.py
+```
+
+ต่างจากตัวอย่างที่ 3 อยู่ 4 จุด
+
+| เรื่อง | โค้ด | ผล |
+|---|---|---|
+| โมเดล | `OpenAIEmbeddingFunction(...)` | ใช้ `nomic-embed-text` จาก Ollama ผ่าน API แบบเดียวกับ OpenAI |
+| ที่เก็บข้อมูล | `PersistentClient("./chroma")` | บันทึกลงโฟลเดอร์ `chroma/` ข้อมูลไม่หายเมื่อจบโปรแกรม |
+| วิธีวัดระยะ | `{"hnsw": {"space": "cosine"}}` | ใช้ cosine แทน L2 ที่เป็นค่าเริ่มต้น |
+| ตัวกรอง | `where={"lang": "en"}` | ค้นเฉพาะข้อมูลที่ metadata ตรงเงื่อนไข |
+
+ผลลัพธ์ของคำค้น `embedding`
+
+```
+[['Vector Database', 'Good Morning']]
+[[0.564440131187439, 0.6469012498855591]]
+```
+
+ได้ 2 รายการทั้งที่ขอ 3 เพราะ `I Love You` ถูกกำหนด metadata เป็น `{"lang": "th"}` ไว้เพื่อทดสอบตัวกรอง
+
+**รันซ้ำแล้วจะ error** `Collection [my-collection] already exists` เพราะข้อมูลรอบก่อนยังอยู่บนดิสก์ แก้ได้ 2 แบบ
+
+- เริ่มใหม่ทั้งหมด: ลบโฟลเดอร์ `chroma/` แล้วรันอีกครั้ง
+- เก็บข้อมูลเดิมไว้: ใช้ `get_or_create_collection()` แทน `create_collection()` และใช้ `upsert()` กับ `ids` ที่คงที่แทน `uuid.uuid4()` ไม่อย่างนั้นข้อมูลชุดเดิมจะถูกเพิ่มซ้ำทุกครั้งที่รัน
+
+## เทียบ sqlite-vec กับ Chroma
+
+| เรื่อง | sqlite-vec | Chroma |
+|---|---|---|
+| สร้าง embedding | เรียกโมเดลเอง | ทำให้ในตัว |
+| ข้อความต้นฉบับ | ตัวอย่างนี้เก็บเฉพาะเวกเตอร์ | เก็บคู่กับเวกเตอร์ |
+| จำนวนมิติ | กำหนดตอนสร้างตาราง | กำหนดตามโมเดลให้เอง |
+| คำสั่งค้นหา | SQL | Python API |
+| ระยะเริ่มต้น | L2 | L2 ยกกำลังสอง |
+
+ค่า `distance` ของสองตัวนี้จึงเทียบกันตรงๆ ไม่ได้ ตารางนี้ใช้ `nomic-embed-text` และคำค้น `embedding` เหมือนกัน
+
+| ข้อความ | sqlite-vec (L2) | Chroma (L2 ยกกำลังสอง) | Chroma (cosine) |
+|---|---|---|---|
+| Vector Database | 1.0625 | 1.1289 | 0.5644 |
+| I Love You | 1.1105 | 1.2332 | 0.6166 |
+| Good Morning | 1.1375 | 1.2938 | 0.6469 |
+
+ตัวเลขต่างกัน แต่ลำดับเหมือนกัน เพราะ `nomic-embed-text` ให้เวกเตอร์ที่มีความยาวเท่ากับ 1 ทุกตัว
+
 ## เปลี่ยนโมเดล embedding
+
+### `02_embedding.py`
 
 ค่าเริ่มต้นคือ Ollama ถ้าจะใช้ตัวอื่น ให้คอมเมนต์ชุดเดิมใน `02_embedding.py` แล้วเปิดชุดที่ต้องการ
 
@@ -121,10 +200,24 @@ uv run python 02_embedding.py
 - Azure ให้ใส่ชื่อ deployment ของคุณในตัวแปร `model`
 - ในไฟล์มีตัวอย่าง SentenceTransformer (`all-MiniLM-L6-v2`, 384 มิติ) ด้วย แต่ใช้ `model.encode()` แทน API จึงต้องแก้ส่วนที่สร้าง embedding เพิ่ม
 
+### `04_chroma_openai.py`
+
+ถ้าจะใช้ OpenAI ให้แก้ `OpenAIEmbeddingFunction` เป็นแบบนี้ และลบโฟลเดอร์ `chroma/` ก่อนรัน เพราะจำนวนมิติไม่เท่ากับโมเดลเดิม
+
+```python
+ef = OpenAIEmbeddingFunction(
+    model_name="text-embedding-3-small",
+    api_key=os.environ["OPENAI_KEY"],
+)
+```
+
 ## ข้อควรรู้
 
-- **ต้องแปลงเป็น `float32`** ตารางในโปรเจกต์นี้เก็บเวกเตอร์แบบ float 32 bit แต่ NumPy ใช้ `float64` เป็นค่าเริ่มต้น จึงต้องกำหนด `dtype=np.float32` แล้วแปลงเป็น bytes ด้วย `.tobytes()` ก่อนบันทึก
 - **ใช้โมเดลเดียวกันทั้งตอนเก็บและตอนค้นหา** เวกเตอร์จากคนละโมเดลเทียบกันไม่ได้ ถ้าเปลี่ยนโมเดลต้องสร้าง embedding ใหม่ทั้งหมด
+
+เฉพาะตัวอย่าง SQLite (`01` และ `02`)
+
+- **ต้องแปลงเป็น `float32`** ตารางในโปรเจกต์นี้เก็บเวกเตอร์แบบ float 32 bit แต่ NumPy ใช้ `float64` เป็นค่าเริ่มต้น จึงต้องกำหนด `dtype=np.float32` แล้วแปลงเป็น bytes ด้วย `.tobytes()` ก่อนบันทึก
 - **ข้อมูลหายเมื่อจบโปรแกรม** เพราะใช้ฐานข้อมูลในหน่วยความจำ (`:memory:`) ถ้าต้องการเก็บลงไฟล์ ต้องแก้ 3 จุด
   1. เปลี่ยนไปใช้ `sqlite3.connect("./data.sqlite3")` ที่คอมเมนต์ไว้
   2. เรียก `conn.commit()` หลังเพิ่มข้อมูล ไม่อย่างนั้นข้อมูลจะไม่ถูกบันทึก
@@ -137,5 +230,6 @@ uv run python 02_embedding.py
 |---|---|
 | `Connection error` | Ollama ยังไม่เปิด หรือ `OLLAMA_ENDPOINT` ไม่ถูกต้อง |
 | `KeyError: 'OLLAMA_ENDPOINT'` | ยังไม่มีไฟล์ `.env` หรือไม่มีตัวแปรนี้ในไฟล์ |
+| `Collection [my-collection] already exists` | รัน `04_chroma_openai.py` ซ้ำ ดูวิธีแก้ในตัวอย่างที่ 4 |
 | `429 - You have no credits remaining` | เครดิต OpenAI API หมด ต้องเติมเครดิตหรือเปลี่ยนไปใช้ Ollama |
 | ไม่มี `enable_load_extension` | Python ที่ใช้ไม่รองรับส่วนขยายของ SQLite ให้รันผ่าน `uv run` ด้วย Python ที่ uv ติดตั้งให้ |
