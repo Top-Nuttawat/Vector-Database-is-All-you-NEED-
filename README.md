@@ -19,7 +19,7 @@
 | `01_sqlite.py` | สร้างตารางเวกเตอร์ เพิ่มข้อมูล และค้นหา โดยใช้เวกเตอร์ 3 มิติ |
 | `02_embedding.py` | แปลงข้อความเป็น embedding เก็บลงฐานข้อมูล แล้วค้นหาด้วยข้อความ |
 | `03_chroma.py` | ใช้ Chroma กับโมเดลเริ่มต้น เก็บข้อมูลในหน่วยความจำ |
-| `04_chroma_openai.py` | ใช้ Chroma กับโมเดลที่เลือกเอง บันทึกลงดิสก์ วัดระยะแบบ cosine และกรองด้วย metadata |
+| `04_chroma_openai.py` | เชื่อมต่อเซิร์ฟเวอร์ Chroma ใช้โมเดลที่เลือกเอง วัดระยะแบบ cosine และกรองด้วย metadata |
 | `src/vectordb/` | โครงเริ่มต้นที่ uv สร้างให้ ยังไม่ได้ใช้งาน |
 
 ## ติดตั้ง
@@ -133,20 +133,30 @@ collection.query(query_texts="feeling", n_results=3)
 
 คำค้นเดียวกันนี้ในตัวอย่างที่ 2 ได้ `I Love You` เป็นอันดับแรก เพราะใช้คนละโมเดล
 
-## ตัวอย่างที่ 4: Chroma กับโมเดลที่เลือกเอง
+## ตัวอย่างที่ 4: Chroma แบบเซิร์ฟเวอร์กับโมเดลที่เลือกเอง
 
-เปิด Ollama ไว้ แล้วรัน
+ตัวอย่างนี้แยก Chroma ออกเป็นเซิร์ฟเวอร์ แล้วให้สคริปต์เชื่อมต่อเข้าไป จึงต้องใช้ 2 เทอร์มินัล และเปิด Ollama ไว้ด้วย
 
-```bash
-uv run python 04_chroma_openai.py
-```
+1. เทอร์มินัลแรก: เปิดเซิร์ฟเวอร์ Chroma และปล่อยให้ทำงานค้างไว้ (กด `Ctrl+C` เมื่อต้องการปิด)
+
+   ```bash
+   uv run chroma run
+   ```
+
+   เซิร์ฟเวอร์จะเปิดที่ `http://localhost:8000` และเก็บข้อมูลในโฟลเดอร์ `chroma/`
+
+2. เทอร์มินัลที่สอง: รันสคริปต์
+
+   ```bash
+   uv run python 04_chroma_openai.py
+   ```
 
 ต่างจากตัวอย่างที่ 3 อยู่ 4 จุด
 
 | เรื่อง | โค้ด | ผล |
 |---|---|---|
 | โมเดล | `OpenAIEmbeddingFunction(...)` | ใช้ `nomic-embed-text` จาก Ollama ผ่าน API แบบเดียวกับ OpenAI |
-| ที่เก็บข้อมูล | `PersistentClient("./chroma")` | บันทึกลงโฟลเดอร์ `chroma/` ข้อมูลไม่หายเมื่อจบโปรแกรม |
+| การเชื่อมต่อ | `HttpClient(host="localhost", port=8000)` | ข้อมูลอยู่ที่เซิร์ฟเวอร์ ไม่หายเมื่อสคริปต์จบหรือเปิดเซิร์ฟเวอร์ใหม่ |
 | วิธีวัดระยะ | `{"hnsw": {"space": "cosine"}}` | ใช้ cosine แทน L2 ที่เป็นค่าเริ่มต้น |
 | ตัวกรอง | `where={"lang": "en"}` | ค้นเฉพาะข้อมูลที่ metadata ตรงเงื่อนไข |
 
@@ -154,15 +164,25 @@ uv run python 04_chroma_openai.py
 
 ```
 [['Vector Database', 'Good Morning']]
-[[0.564440131187439, 0.6469012498855591]]
+[[0.56444013, 0.64690125]]
 ```
 
 ได้ 2 รายการทั้งที่ขอ 3 เพราะ `I Love You` ถูกกำหนด metadata เป็น `{"lang": "th"}` ไว้เพื่อทดสอบตัวกรอง
 
-**รันซ้ำแล้วจะ error** `Collection [my-collection] already exists` เพราะข้อมูลรอบก่อนยังอยู่บนดิสก์ แก้ได้ 2 แบบ
+**รันซ้ำแล้วจะ error** `Collection [my-collection] already exists` เพราะข้อมูลรอบก่อนยังอยู่ในเซิร์ฟเวอร์ แก้ได้ 2 แบบ
 
-- เริ่มใหม่ทั้งหมด: ลบโฟลเดอร์ `chroma/` แล้วรันอีกครั้ง
+- เริ่มใหม่ทั้งหมด: เรียก `chroma_client.delete_collection("my-collection")` ก่อนสร้างใหม่ หรือปิดเซิร์ฟเวอร์ ลบโฟลเดอร์ `chroma/` แล้วเปิดใหม่
 - เก็บข้อมูลเดิมไว้: ใช้ `get_or_create_collection()` แทน `create_collection()` และใช้ `upsert()` กับ `ids` ที่คงที่แทน `uuid.uuid4()` ไม่อย่างนั้นข้อมูลชุดเดิมจะถูกเพิ่มซ้ำทุกครั้งที่รัน
+
+### เลือกวิธีเก็บข้อมูลของ Chroma
+
+ในไฟล์ `04_chroma_openai.py` มีให้เลือก 3 แบบ เปลี่ยนแค่บรรทัดที่สร้าง `chroma_client` โค้ดส่วนอื่นใช้เหมือนเดิม
+
+| แบบ | ข้อมูลอยู่ที่ไหน | เหมาะกับ |
+|---|---|---|
+| `chromadb.Client()` | หน่วยความจำ หายเมื่อจบโปรแกรม | ทดลองเร็วๆ |
+| `chromadb.PersistentClient("./chroma")` | โฟลเดอร์ในเครื่อง ไม่ต้องเปิดเซิร์ฟเวอร์ | โปรแกรมเดียวในเครื่องเดียว |
+| `chromadb.HttpClient(...)` (ใช้อยู่) | เซิร์ฟเวอร์ Chroma | หลายโปรแกรมใช้ข้อมูลชุดเดียวกัน |
 
 ## เทียบ sqlite-vec กับ Chroma
 
@@ -202,7 +222,7 @@ uv run python 04_chroma_openai.py
 
 ### `04_chroma_openai.py`
 
-ถ้าจะใช้ OpenAI ให้แก้ `OpenAIEmbeddingFunction` เป็นแบบนี้ และลบโฟลเดอร์ `chroma/` ก่อนรัน เพราะจำนวนมิติไม่เท่ากับโมเดลเดิม
+ถ้าจะใช้ OpenAI ให้แก้ `OpenAIEmbeddingFunction` เป็นแบบนี้ และลบ collection เดิมก่อนรัน (ดูวิธีในตัวอย่างที่ 4) เพราะจำนวนมิติไม่เท่ากับโมเดลเดิม
 
 ```python
 ef = OpenAIEmbeddingFunction(
@@ -230,6 +250,8 @@ ef = OpenAIEmbeddingFunction(
 |---|---|
 | `Connection error` | Ollama ยังไม่เปิด หรือ `OLLAMA_ENDPOINT` ไม่ถูกต้อง |
 | `KeyError: 'OLLAMA_ENDPOINT'` | ยังไม่มีไฟล์ `.env` หรือไม่มีตัวแปรนี้ในไฟล์ |
+| `Could not connect to a Chroma server` | ยังไม่ได้เปิดเซิร์ฟเวอร์ ให้รัน `uv run chroma run` ในอีกเทอร์มินัล |
+| ต่อ Chroma แล้วได้ `Not Found` หรือ error แปลกๆ | พอร์ต 8000 อาจมีโปรแกรมอื่นใช้อยู่ ให้เปิดด้วย `uv run chroma run --port 8001` และแก้ `port` ใน `HttpClient` ให้ตรงกัน |
 | `Collection [my-collection] already exists` | รัน `04_chroma_openai.py` ซ้ำ ดูวิธีแก้ในตัวอย่างที่ 4 |
 | `429 - You have no credits remaining` | เครดิต OpenAI API หมด ต้องเติมเครดิตหรือเปลี่ยนไปใช้ Ollama |
 | ไม่มี `enable_load_extension` | Python ที่ใช้ไม่รองรับส่วนขยายของ SQLite ให้รันผ่าน `uv run` ด้วย Python ที่ uv ติดตั้งให้ |

@@ -14,7 +14,8 @@ texts = [
 
 
 # chroma_client = chromadb.Client() # in memory db
-chroma_client = chromadb.PersistentClient("./chroma")
+# chroma_client = chromadb.PersistentClient("./chroma")
+chroma_client = chromadb.HttpClient(host="localhost" , port=8000)
 
 ef = OpenAIEmbeddingFunction(
      model_name="nomic-embed-text",
