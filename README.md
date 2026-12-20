@@ -20,11 +20,12 @@
 | `02_embedding.py` | แปลงข้อความเป็น embedding เก็บลงฐานข้อมูล แล้วค้นหาด้วยข้อความ |
 | `03_chroma.py` | ใช้ Chroma กับโมเดลเริ่มต้น เก็บข้อมูลในหน่วยความจำ |
 | `04_chroma_openai.py` | เชื่อมต่อเซิร์ฟเวอร์ Chroma ใช้โมเดลที่เลือกเอง วัดระยะแบบ cosine และกรองด้วย metadata |
+| `docker-compose.yml` | เปิดเซิร์ฟเวอร์ Chroma ด้วย Docker สำหรับ `04_chroma_openai.py` |
 | `src/vectordb/` | โครงเริ่มต้นที่ uv สร้างให้ ยังไม่ได้ใช้งาน |
 
 ## ติดตั้ง
 
-ต้องมี [uv](https://docs.astral.sh/uv/) และ [Ollama](https://ollama.com/) (Ollama ใช้กับ `02_embedding.py` และ `04_chroma_openai.py`)
+ต้องมี [uv](https://docs.astral.sh/uv/) และ [Ollama](https://ollama.com/) (Ollama ใช้กับ `02_embedding.py` และ `04_chroma_openai.py`) ถ้าจะเปิดเซิร์ฟเวอร์ Chroma ด้วย Docker ต้องมี [Docker](https://docs.docker.com/get-started/get-docker/) ด้วย
 
 1. ติดตั้งไลบรารี
 
@@ -135,21 +136,53 @@ collection.query(query_texts="feeling", n_results=3)
 
 ## ตัวอย่างที่ 4: Chroma แบบเซิร์ฟเวอร์กับโมเดลที่เลือกเอง
 
-ตัวอย่างนี้แยก Chroma ออกเป็นเซิร์ฟเวอร์ แล้วให้สคริปต์เชื่อมต่อเข้าไป จึงต้องใช้ 2 เทอร์มินัล และเปิด Ollama ไว้ด้วย
+ตัวอย่างนี้แยก Chroma ออกเป็นเซิร์ฟเวอร์ แล้วให้สคริปต์เชื่อมต่อเข้าไป ก่อนเริ่มให้เปิด Ollama ไว้
 
-1. เทอร์มินัลแรก: เปิดเซิร์ฟเวอร์ Chroma และปล่อยให้ทำงานค้างไว้ (กด `Ctrl+C` เมื่อต้องการปิด)
+### 1. เปิดเซิร์ฟเวอร์ Chroma
 
-   ```bash
-   uv run chroma run
-   ```
+เลือกแบบใดแบบหนึ่ง ทั้งสองแบบเปิดที่ `http://localhost:8000` และเก็บข้อมูลในโฟลเดอร์ `chroma/` เหมือนกัน
 
-   เซิร์ฟเวอร์จะเปิดที่ `http://localhost:8000` และเก็บข้อมูลในโฟลเดอร์ `chroma/`
+**แบบ A: Docker**
 
-2. เทอร์มินัลที่สอง: รันสคริปต์
+```bash
+docker compose up -d
+```
 
-   ```bash
-   uv run python 04_chroma_openai.py
-   ```
+ครั้งแรก Docker จะดาวน์โหลด image `chromadb/chroma` ให้เอง ตัวเลือก `-d` คือให้ทำงานอยู่เบื้องหลัง
+
+| คำสั่ง | ใช้ทำอะไร |
+|---|---|
+| `docker compose ps` | ดูว่าเซิร์ฟเวอร์ทำงานอยู่ไหม |
+| `docker compose logs -f` | ดู log |
+| `docker compose down` | ปิดและลบ container ข้อมูลใน `chroma/` ยังอยู่ |
+
+ค่าที่ตั้งไว้ใน `docker-compose.yml`
+
+```yaml
+services:
+  chromadb:
+    image: chromadb/chroma
+    ports:
+      - 8000:8000        # พอร์ตในเครื่อง : พอร์ตใน container
+    volumes:
+      - ./chroma:/data   # โฟลเดอร์ในเครื่อง : ที่เก็บข้อมูลใน container
+```
+
+**แบบ B: ไม่ใช้ Docker**
+
+```bash
+uv run chroma run
+```
+
+ปล่อยเทอร์มินัลนี้ให้ทำงานค้างไว้ แล้วเปิดเทอร์มินัลใหม่สำหรับขั้นต่อไป กด `Ctrl+C` เมื่อต้องการปิด
+
+> อย่าเปิดทั้งสองแบบพร้อมกัน เพราะใช้โฟลเดอร์ `chroma/` ร่วมกัน ข้อมูลอาจเสียหายได้
+
+### 2. รันสคริปต์
+
+```bash
+uv run python 04_chroma_openai.py
+```
 
 ต่างจากตัวอย่างที่ 3 อยู่ 4 จุด
 
@@ -250,8 +283,7 @@ ef = OpenAIEmbeddingFunction(
 |---|---|
 | `Connection error` | Ollama ยังไม่เปิด หรือ `OLLAMA_ENDPOINT` ไม่ถูกต้อง |
 | `KeyError: 'OLLAMA_ENDPOINT'` | ยังไม่มีไฟล์ `.env` หรือไม่มีตัวแปรนี้ในไฟล์ |
-| `Could not connect to a Chroma server` | ยังไม่ได้เปิดเซิร์ฟเวอร์ ให้รัน `uv run chroma run` ในอีกเทอร์มินัล |
-| ต่อ Chroma แล้วได้ `Not Found` หรือ error แปลกๆ | พอร์ต 8000 อาจมีโปรแกรมอื่นใช้อยู่ ให้เปิดด้วย `uv run chroma run --port 8001` และแก้ `port` ใน `HttpClient` ให้ตรงกัน |
+| `Could not connect to a Chroma server` | ยังไม่ได้เปิดเซิร์ฟเวอร์ ให้รัน `docker compose up -d` หรือ `uv run chroma run` |
 | `Collection [my-collection] already exists` | รัน `04_chroma_openai.py` ซ้ำ ดูวิธีแก้ในตัวอย่างที่ 4 |
 | `429 - You have no credits remaining` | เครดิต OpenAI API หมด ต้องเติมเครดิตหรือเปลี่ยนไปใช้ Ollama |
 | ไม่มี `enable_load_extension` | Python ที่ใช้ไม่รองรับส่วนขยายของ SQLite ให้รันผ่าน `uv run` ด้วย Python ที่ uv ติดตั้งให้ |
