@@ -14,8 +14,10 @@ texts = [
 ]
 
 # qdrant_client = QdrantClient(":memory:")
+# qdrant_client = QdrantClient(path="./qdrant")
 
-qdrant_client = QdrantClient(path="./qdrant")
+qdrant_client = QdrantClient(host="localhost" , port=6333)
+
 
 ai_client = OpenAI(
     base_url=os.environ["OLLAMA_ENDPOINT"],
