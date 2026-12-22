@@ -1,6 +1,6 @@
-# Vector Database ด้วย SQLite และ Chroma
+# Vector Database ด้วย SQLite, Chroma และ Qdrant
 
-โปรเจกต์ฝึกทำ Vector Database ด้วย Python แบ่งเป็น 4 ตัวอย่างตามลำดับ เริ่มจากทำเองทีละขั้นด้วย SQLite และส่วนขยาย [sqlite-vec](https://github.com/asg017/sqlite-vec) แล้วต่อด้วย [Chroma](https://www.trychroma.com/) ซึ่งเป็น Vector Database ที่สร้าง embedding และเก็บข้อความให้ในตัว
+โปรเจกต์ฝึกทำ Vector Database ด้วย Python แบ่งเป็น 6 ตัวอย่างตามลำดับ เริ่มจากทำเองทีละขั้นด้วย SQLite และส่วนขยาย [sqlite-vec](https://github.com/asg017/sqlite-vec) แล้วต่อด้วย Vector Database สำเร็จรูปอีกสองตัว คือ [Chroma](https://www.trychroma.com/) และ [Qdrant](https://qdrant.tech/)
 
 ## หลักการทำงาน
 
@@ -10,7 +10,7 @@
 คำค้น ────> โมเดลตัวเดียวกัน ──> เวกเตอร์ ──> เทียบระยะห่าง ──> เรียงจากใกล้ไปไกล
 ```
 
-ข้อความที่ความหมายใกล้กันจะได้เวกเตอร์ที่อยู่ใกล้กัน การค้นหาจึงเทียบจากความหมาย ไม่ใช่จากตัวอักษรที่ตรงกัน ค่า `distance` ยิ่งน้อยยิ่งใกล้
+ข้อความที่ความหมายใกล้กันจะได้เวกเตอร์ที่อยู่ใกล้กัน การค้นหาจึงเทียบจากความหมาย ไม่ใช่จากตัวอักษรที่ตรงกัน ค่า `distance` ยิ่งน้อยยิ่งใกล้ ยกเว้น Qdrant ที่ให้เป็น `score` ซึ่งยิ่งมากยิ่งใกล้
 
 ## ไฟล์ในโปรเจกต์
 
@@ -20,12 +20,14 @@
 | `02_embedding.py` | แปลงข้อความเป็น embedding เก็บลงฐานข้อมูล แล้วค้นหาด้วยข้อความ |
 | `03_chroma.py` | ใช้ Chroma กับโมเดลเริ่มต้น เก็บข้อมูลในหน่วยความจำ |
 | `04_chroma_openai.py` | เชื่อมต่อเซิร์ฟเวอร์ Chroma ใช้โมเดลที่เลือกเอง วัดระยะแบบ cosine และกรองด้วย metadata |
-| `docker-compose.yml` | เปิดเซิร์ฟเวอร์ Chroma ด้วย Docker สำหรับ `04_chroma_openai.py` |
+| `05_qdrant.py` | ใช้ Qdrant กับ FastEmbed ที่สร้าง embedding ให้ในตัว เก็บข้อมูลในหน่วยความจำ |
+| `06_qdrant_openai.py` | เชื่อมต่อเซิร์ฟเวอร์ Qdrant โดยสร้าง embedding เองด้วย Ollama |
+| `docker-compose.yml` | เปิดเซิร์ฟเวอร์ Chroma และ Qdrant ด้วย Docker |
 | `src/vectordb/` | โครงเริ่มต้นที่ uv สร้างให้ ยังไม่ได้ใช้งาน |
 
 ## ติดตั้ง
 
-ต้องมี [uv](https://docs.astral.sh/uv/) และ [Ollama](https://ollama.com/) (Ollama ใช้กับ `02_embedding.py` และ `04_chroma_openai.py`) ถ้าจะเปิดเซิร์ฟเวอร์ Chroma ด้วย Docker ต้องมี [Docker](https://docs.docker.com/get-started/get-docker/) ด้วย
+ต้องมี [uv](https://docs.astral.sh/uv/) และ [Ollama](https://ollama.com/) (Ollama ใช้กับไฟล์ `02`, `04` และ `06`) ถ้าจะเปิดเซิร์ฟเวอร์ Chroma หรือ Qdrant ด้วย Docker ต้องมี [Docker](https://docs.docker.com/get-started/get-docker/) ด้วย
 
 1. ติดตั้งไลบรารี
 
@@ -145,18 +147,18 @@ collection.query(query_texts="feeling", n_results=3)
 **แบบ A: Docker**
 
 ```bash
-docker compose up -d
+docker compose up -d chromadb
 ```
 
-ครั้งแรก Docker จะดาวน์โหลด image `chromadb/chroma` ให้เอง ตัวเลือก `-d` คือให้ทำงานอยู่เบื้องหลัง
+ครั้งแรก Docker จะดาวน์โหลด image `chromadb/chroma` ให้เอง ตัวเลือก `-d` คือให้ทำงานอยู่เบื้องหลัง ใน `docker-compose.yml` มีทั้ง Chroma และ Qdrant ถ้าไม่ใส่ชื่อ service ต่อท้าย Docker จะเปิดทั้งสองตัว
 
 | คำสั่ง | ใช้ทำอะไร |
 |---|---|
 | `docker compose ps` | ดูว่าเซิร์ฟเวอร์ทำงานอยู่ไหม |
 | `docker compose logs -f` | ดู log |
-| `docker compose down` | ปิดและลบ container ข้อมูลใน `chroma/` ยังอยู่ |
+| `docker compose down` | ปิดและลบ container ทั้งหมด ข้อมูลใน `chroma/` และ `qdrant/` ยังอยู่ |
 
-ค่าที่ตั้งไว้ใน `docker-compose.yml`
+ส่วนของ Chroma ใน `docker-compose.yml`
 
 ```yaml
 services:
@@ -217,17 +219,117 @@ uv run python 04_chroma_openai.py
 | `chromadb.PersistentClient("./chroma")` | โฟลเดอร์ในเครื่อง ไม่ต้องเปิดเซิร์ฟเวอร์ | โปรแกรมเดียวในเครื่องเดียว |
 | `chromadb.HttpClient(...)` (ใช้อยู่) | เซิร์ฟเวอร์ Chroma | หลายโปรแกรมใช้ข้อมูลชุดเดียวกัน |
 
-## เทียบ sqlite-vec กับ Chroma
+## ตัวอย่างที่ 5: Qdrant แบบเริ่มต้น
 
-| เรื่อง | sqlite-vec | Chroma |
+```bash
+uv run python 05_qdrant.py
+```
+
+ส่งข้อความผ่าน `Document` แล้ว Qdrant จะใช้ [FastEmbed](https://github.com/qdrant/fastembed) สร้าง embedding ให้ในเครื่อง ตัวอย่างนี้ใช้โมเดล `all-MiniLM-L6-v2` (384 มิติ) ซึ่งครั้งแรกต้องต่ออินเทอร์เน็ตเพื่อดาวน์โหลด
+
+```python
+model = "sentence-transformers/all-MiniLM-L6-v2"
+documents = [Document(text=text, model=model) for text in texts]
+```
+
+ต่างจาก Chroma ตรงที่ต้องสร้าง collection เองก่อน และต้องบอกจำนวนมิติกับวิธีวัดระยะ
+
+```python
+qdrant_client.create_collection(
+    collection_name="my-collection",
+    vectors_config=VectorParams(
+        size=qdrant_client.get_embedding_size(model),  # 384
+        distance=Distance.COSINE,
+    ),
+)
+```
+
+ข้อความต้นฉบับเก็บไว้ใน `payload` ซึ่งเป็นข้อมูลที่แนบไปกับแต่ละจุด ผลลัพธ์ของคำค้น `greeting`
+
+```
+Good Morning - 0.5586458629291355
+I Love You - 0.2933370413329286
+Vector Database - 0.0823038526287305
+```
+
+ค่าที่ได้คือ `score` แบบ cosine similarity **ยิ่งมากยิ่งใกล้** ตรงข้ามกับ `distance` ในตัวอย่างก่อนหน้า
+
+## ตัวอย่างที่ 6: Qdrant แบบเซิร์ฟเวอร์กับ embedding จาก Ollama
+
+ก่อนเริ่มให้เปิด Ollama ไว้
+
+### 1. เปิดเซิร์ฟเวอร์ Qdrant
+
+```bash
+docker compose up -d qdrant
+```
+
+เซิร์ฟเวอร์จะเปิดที่ `http://localhost:6333` และเก็บข้อมูลในโฟลเดอร์ `qdrant/` เปิดดูข้อมูลผ่านหน้าเว็บได้ที่ `http://localhost:6333/dashboard`
+
+ส่วนของ Qdrant ใน `docker-compose.yml`
+
+```yaml
+  qdrant:
+    image: qdrant/qdrant
+    ports:
+      - 6333:6333
+    volumes:
+      - ./qdrant:/qdrant/storage
+```
+
+### 2. รันสคริปต์
+
+```bash
+uv run python 06_qdrant_openai.py
+```
+
+ต่างจากตัวอย่างที่ 5 อยู่ 3 จุด
+
+| เรื่อง | โค้ด | ผล |
 |---|---|---|
-| สร้าง embedding | เรียกโมเดลเอง | ทำให้ในตัว |
-| ข้อความต้นฉบับ | ตัวอย่างนี้เก็บเฉพาะเวกเตอร์ | เก็บคู่กับเวกเตอร์ |
-| จำนวนมิติ | กำหนดตอนสร้างตาราง | กำหนดตามโมเดลให้เอง |
-| คำสั่งค้นหา | SQL | Python API |
-| ระยะเริ่มต้น | L2 | L2 ยกกำลังสอง |
+| การเชื่อมต่อ | `QdrantClient(host="localhost", port=6333)` | ข้อมูลอยู่ที่เซิร์ฟเวอร์ ไม่หายเมื่อสคริปต์จบหรือเปิดเซิร์ฟเวอร์ใหม่ |
+| embedding | `ai_client.embeddings.create(...)` | สร้างเวกเตอร์เองด้วย `nomic-embed-text` แล้วส่งเวกเตอร์ให้ Qdrant แทน `Document` |
+| จำนวนมิติ | `size=len(embeddings[0])` | อ่านจากเวกเตอร์ที่ได้ (768) |
 
-ค่า `distance` ของสองตัวนี้จึงเทียบกันตรงๆ ไม่ได้ ตารางนี้ใช้ `nomic-embed-text` และคำค้น `embedding` เหมือนกัน
+สคริปต์พิมพ์ผลลัพธ์ทั้งก้อนก่อน (`print(response)`) แล้วตามด้วยผลของคำค้น `greeting`
+
+```
+Good Morning - 0.609558
+I Love You - 0.5428714
+Vector Database - 0.38924205
+```
+
+**รันซ้ำแล้วจะ error** ``Collection `my-collection` already exists!`` เพราะข้อมูลรอบก่อนยังอยู่ในเซิร์ฟเวอร์ ถ้าต้องการเริ่มใหม่ ให้ลบ collection เดิมก่อนสร้าง
+
+```python
+if qdrant_client.collection_exists(collection_name):
+    qdrant_client.delete_collection(collection_name)
+```
+
+### เลือกวิธีเก็บข้อมูลของ Qdrant
+
+ในไฟล์ `06_qdrant_openai.py` มีให้เลือก 3 แบบ เปลี่ยนแค่บรรทัดที่สร้าง `qdrant_client`
+
+| แบบ | ข้อมูลอยู่ที่ไหน | เหมาะกับ |
+|---|---|---|
+| `QdrantClient(":memory:")` | หน่วยความจำ หายเมื่อจบโปรแกรม | ทดลองเร็วๆ |
+| `QdrantClient(path="./qdrant")` | โฟลเดอร์ในเครื่อง ไม่ต้องเปิดเซิร์ฟเวอร์ | โปรแกรมเดียวในเครื่องเดียว |
+| `QdrantClient(host="localhost", port=6333)` (ใช้อยู่) | เซิร์ฟเวอร์ Qdrant | หลายโปรแกรมใช้ข้อมูลชุดเดียวกัน |
+
+แบบ `path` กับแบบเซิร์ฟเวอร์เก็บไฟล์คนละรูปแบบ ข้อมูลจึงใช้ร่วมกันไม่ได้ ถ้าจะสลับไปใช้แบบ `path` ควรใช้โฟลเดอร์อื่นแทน `./qdrant`
+
+## เทียบ sqlite-vec, Chroma และ Qdrant
+
+| เรื่อง | sqlite-vec | Chroma | Qdrant |
+|---|---|---|---|
+| สร้าง embedding | เรียกโมเดลเอง | ทำให้ในตัว | ใช้ FastEmbed ในตัว หรือส่งเวกเตอร์เอง |
+| ข้อความต้นฉบับ | ตัวอย่างนี้เก็บเฉพาะเวกเตอร์ | เก็บคู่กับเวกเตอร์ | เก็บใน `payload` |
+| จำนวนมิติ | กำหนดตอนสร้างตาราง | กำหนดตามโมเดลให้เอง | กำหนดตอนสร้าง collection |
+| คำสั่งค้นหา | SQL | Python API | Python API |
+| ค่าที่ได้ | `distance` แบบ L2 | `distance` แบบ L2 ยกกำลังสอง | `score` ตามที่เลือกตอนสร้าง collection |
+| พอร์ตเซิร์ฟเวอร์ | ไม่มีเซิร์ฟเวอร์ | 8000 | 6333 |
+
+ค่า `distance` ของ sqlite-vec กับ Chroma จึงเทียบกันตรงๆ ไม่ได้ ตารางนี้ใช้ `nomic-embed-text` และคำค้น `embedding` เหมือนกัน
 
 | ข้อความ | sqlite-vec (L2) | Chroma (L2 ยกกำลังสอง) | Chroma (cosine) |
 |---|---|---|---|
@@ -236,6 +338,8 @@ uv run python 04_chroma_openai.py
 | Good Morning | 1.1375 | 1.2938 | 0.6469 |
 
 ตัวเลขต่างกัน แต่ลำดับเหมือนกัน เพราะ `nomic-embed-text` ให้เวกเตอร์ที่มีความยาวเท่ากับ 1 ทุกตัว
+
+ส่วน `score` แบบ cosine ของ Qdrant เท่ากับ 1 ลบ `distance` แบบ cosine ของ Chroma เช่น คำค้น `greeting` กับ `Good Morning` ได้ 0.3904 ใน Chroma และ 0.6096 ใน Qdrant
 
 ## เปลี่ยนโมเดล embedding
 
@@ -285,5 +389,7 @@ ef = OpenAIEmbeddingFunction(
 | `KeyError: 'OLLAMA_ENDPOINT'` | ยังไม่มีไฟล์ `.env` หรือไม่มีตัวแปรนี้ในไฟล์ |
 | `Could not connect to a Chroma server` | ยังไม่ได้เปิดเซิร์ฟเวอร์ ให้รัน `docker compose up -d` หรือ `uv run chroma run` |
 | `Collection [my-collection] already exists` | รัน `04_chroma_openai.py` ซ้ำ ดูวิธีแก้ในตัวอย่างที่ 4 |
+| `Connection refused` ตอนรัน `06_qdrant_openai.py` | ยังไม่ได้เปิดเซิร์ฟเวอร์ Qdrant ให้รัน `docker compose up -d qdrant` |
+| ``Collection `my-collection` already exists!`` | รัน `06_qdrant_openai.py` ซ้ำ ดูวิธีแก้ในตัวอย่างที่ 6 |
 | `429 - You have no credits remaining` | เครดิต OpenAI API หมด ต้องเติมเครดิตหรือเปลี่ยนไปใช้ Ollama |
 | ไม่มี `enable_load_extension` | Python ที่ใช้ไม่รองรับส่วนขยายของ SQLite ให้รันผ่าน `uv run` ด้วย Python ที่ uv ติดตั้งให้ |
