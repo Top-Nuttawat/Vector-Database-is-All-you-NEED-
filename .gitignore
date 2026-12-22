@@ -14,3 +14,6 @@ wheels/
 
 # Chroma database created by 04_chroma_openai.py
 /chroma/
+
+# Qdrant database created by 06_qdrant_openai.py
+/qdrant/
